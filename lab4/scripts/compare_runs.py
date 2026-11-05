@@ -187,7 +187,10 @@ def plot_versions(runs: List[Dict[str, Any]], path: Path) -> None:
             "Median time [s]" if ax is axes[0][0] else "",
         )
         ax.grid(False, axis="x")
-    legend = axes[0][0].legend(frameon=False)
+    # Head-room above the tallest bar for a one-row legend.
+    ymax = max(median_of(r, m, largest) for r in runs for m in MODELS)
+    axes[0][0].set_ylim(0, ymax * 1.2)
+    legend = axes[0][0].legend(frameon=False, ncol=len(MODELS), loc="upper left")
     for text in legend.get_texts():
         text.set_color(INK)
     fig.suptitle(

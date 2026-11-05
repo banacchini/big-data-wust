@@ -82,4 +82,11 @@ while read -r py np; do
     done
 done <<< "$CONFIGS"
 
-echo "Done. Results in $OUT"
+# --- 4. Compare configurations (tables + plot), inside a container ----------
+echo "==> Comparing runs"
+docker run --rm "${USER_ARGS[@]}" \
+    -v "$OUT:/results" \
+    "$(tag "$first_py" "$first_np")" \
+    scripts/compare_runs.py --results-dir /results
+
+echo "Done. Results in $OUT (see summary.md, versions_comparison.png)"
