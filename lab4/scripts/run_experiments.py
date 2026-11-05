@@ -15,11 +15,29 @@ from typing import List
 from typing import Tuple
 from typing import Type
 
-import numpy as np
+import matplotlib
 
-import lr
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+import lr  # noqa: E402
 
 Dataset = Tuple[List[float], List[float]]
+
+# One fixed color + marker per model (identity, not rank). Palette slots 1-4
+# of the validated reference palette; markers give a non-color cue because
+# aqua/yellow are below 3:1 contrast on the light surface.
+STYLE = {
+    "LinearRegressionSequential": ("Sequential", "#2a78d6", "o"),
+    "LinearRegressionNumpy": ("NumPy", "#eb6834", "s"),
+    "LinearRegressionThreads": ("Threads", "#1baf7a", "^"),
+    "LinearRegressionProcess": ("Processes", "#eda100", "D"),
+}
+SURFACE = "#fcfcfb"
+INK = "#0b0b0b"
+INK_2 = "#52514e"
+GRID = "#e4e3df"
 
 BLAS_ENV_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 
@@ -149,6 +167,136 @@ def run_experiments(
     return results
 
 
+def _style_axes(fig, ax, title: str, xlabel: str, ylabel: str) -> None:
+    fig.patch.set_facecolor(SURFACE)
+    ax.set_facecolor(SURFACE)
+    ax.set_title(title, color=INK, fontsize=12, loc="left")
+    ax.set_xlabel(xlabel, color=INK_2)
+    ax.set_ylabel(ylabel, color=INK_2)
+    ax.tick_params(colors=INK_2)
+    ax.grid(True, color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(GRID)
+
+
+def _errorbars(entry: Dict[str, Any]) -> Tuple[float, float]:
+    """Asymmetric (median - min, max - median) spread of repeated runs."""
+    return (
+        entry["median"] - min(entry["times"]),
+        max(entry["times"]) - entry["median"],
+    )
+
+
+def plot_comparison(results: Dict[str, Any], path: Path) -> None:
+    """Median fit time vs dataset size for every model (log-log)."""
+    fig, ax = plt.subplots(figsize=(8, 5), dpi=150)
+    for model, (label, color, marker) in STYLE.items():
+        rows = [r for r in results["comparison"] if r["model"] == model]
+        if not rows:
+            continue
+        lo, hi = zip(*(_errorbars(r) for r in rows))
+        ax.errorbar(
+            [r["n_samples"] for r in rows],
+            [r["median"] for r in rows],
+            yerr=[lo, hi],
+            label=label,
+            color=color,
+            marker=marker,
+            markersize=8,
+            markeredgecolor=SURFACE,
+            markeredgewidth=1.5,
+            linewidth=2,
+            elinewidth=1,
+            capsize=0,
+        )
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    meta = results["metadata"]
+    _style_axes(
+        fig,
+        ax,
+        f"fit() time vs dataset size (Python {meta['python']}, "
+        f"{meta['cpu_count']} CPUs)",
+        "Number of samples",
+        "Median time [s] (bars: min-max of repeats)",
+    )
+    legend = ax.legend(frameon=False)
+    for text in legend.get_texts():
+        text.set_color(INK)
+    fig.tight_layout()
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def plot_scaling(results: Dict[str, Any], path: Path) -> None:
+    """Median fit time vs number of threads / processes (largest dataset)."""
+    if not results["scaling"]:
+        return
+    n = results["scaling"][0]["n_samples"]
+    fig, ax = plt.subplots(figsize=(8, 5), dpi=150)
+
+    # Single-worker references (not parameterised by n_workers) as flat lines.
+    for model in ("LinearRegressionSequential", "LinearRegressionNumpy"):
+        label, color, _ = STYLE[model]
+        ref = [
+            r
+            for r in results["comparison"]
+            if r["model"] == model and r["n_samples"] == n
+        ]
+        if ref:
+            ax.axhline(
+                ref[0]["median"],
+                color=color,
+                linewidth=2,
+                linestyle="--",
+                label=f"{label} (no workers)",
+            )
+
+    for model in ("LinearRegressionThreads", "LinearRegressionProcess"):
+        label, color, marker = STYLE[model]
+        rows = [r for r in results["scaling"] if r["model"] == model]
+        if not rows:
+            continue
+        lo, hi = zip(*(_errorbars(r) for r in rows))
+        ax.errorbar(
+            [r["n_workers"] for r in rows],
+            [r["median"] for r in rows],
+            yerr=[lo, hi],
+            label=label,
+            color=color,
+            marker=marker,
+            markersize=8,
+            markeredgecolor=SURFACE,
+            markeredgewidth=1.5,
+            linewidth=2,
+            elinewidth=1,
+            capsize=0,
+        )
+
+    workers = sorted({r["n_workers"] for r in results["scaling"]})
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(workers)
+    ax.set_xticklabels([str(k) for k in workers])
+    ax.minorticks_off()
+    ax.set_ylim(bottom=0)
+    _style_axes(
+        fig,
+        ax,
+        f"Time vs number of workers (n = {n:,} samples)",
+        "Number of threads / processes",
+        "Median time [s] (bars: min-max of repeats)",
+    )
+    legend = ax.legend(frameon=False, loc="center right")
+    for text in legend.get_texts():
+        text.set_color(INK)
+    fig.tight_layout()
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+
+
 def main() -> None:
     """Runs script."""
     args = get_args()
@@ -170,6 +318,10 @@ def main() -> None:
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)
     print(f"Saved results to {out_path}")
+
+    plot_comparison(results, out_dir / "comparison.png")
+    plot_scaling(results, out_dir / "scaling.png")
+    print(f"Saved plots to {out_dir}/comparison.png, {out_dir}/scaling.png")
 
 
 if __name__ == "__main__":
