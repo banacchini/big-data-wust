@@ -12,8 +12,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-SIZES="${SIZES:-1000 10000 100000 1000000}"
-REPEATS="${REPEATS:-5}"
+SIZES="${SIZES:-1000 10000 100000 1000000 5000000 10000000}"
+REPEATS="${REPEATS:-10}"
 OUT="${OUT:-results}"
 # "default" = leave BLAS alone (all cores), "1" = single BLAS thread.
 BLAS_THREADS="${BLAS_THREADS:-default 1}"

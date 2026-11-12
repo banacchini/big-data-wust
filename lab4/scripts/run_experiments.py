@@ -67,16 +67,19 @@ def get_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def load_datasets(datasets_dir: str) -> List[Dataset]:
-    """Loads all *.pkl datasets, sorted by number of samples."""
+def find_datasets(datasets_dir: str) -> List[Path]:
+    """Returns paths of *.pkl datasets, sorted by number of samples."""
     paths = sorted(Path(datasets_dir).glob("*.pkl"), key=lambda p: int(p.stem))
     if not paths:
         raise SystemExit(f"No *.pkl datasets found in {datasets_dir}")
-    datasets = []
-    for path in paths:
-        with open(path, "rb") as f:
-            datasets.append(pickle.load(f))
-    return datasets
+    return paths
+
+
+def load_dataset(path: Path) -> Dataset:
+    """Loads a single dataset. Datasets are loaded one at a time so that the
+    parent process stays small (fork cost grows with its memory footprint)."""
+    with open(path, "rb") as f:
+        return pickle.load(f)
 
 
 def time_fit(
@@ -123,7 +126,7 @@ def get_metadata(repeats: int) -> Dict[str, Any]:
 
 def run_experiments(
     models: List[Type[lr.base.LinearRegression]],
-    datasets: List[Dataset],
+    dataset_paths: List[Path],
     repeats: int = 5,
 ) -> Dict[str, Any]:
     """Runs comparison (all models x all datasets) and worker-scaling runs."""
@@ -133,16 +136,19 @@ def run_experiments(
         "scaling": [],
     }
 
-    for X, y in datasets:
+    for path in dataset_paths:
+        X, y = load_dataset(path)
         for model_cls in models:
             print(f"[comparison] n={len(X)} {model_cls.__name__}", flush=True)
             res = time_fit(model_cls, X, y, repeats)
             results["comparison"].append(
                 {"model": model_cls.__name__, "n_samples": len(X), **res}
             )
+        del X, y
+        gc.collect()
 
     # Scaling: models with `n_workers` parameter on the largest dataset.
-    X, y = datasets[-1]
+    X, y = load_dataset(dataset_paths[-1])
     scalable = [
         m
         for m in models
@@ -308,9 +314,9 @@ def main() -> None:
         lr.LinearRegressionThreads,
     ]
 
-    datasets = load_datasets(args.datasets_dir)
+    dataset_paths = find_datasets(args.datasets_dir)
 
-    results = run_experiments(models, datasets, repeats=args.repeats)
+    results = run_experiments(models, dataset_paths, repeats=args.repeats)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
