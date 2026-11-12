@@ -1,0 +1,70 @@
+x-python-service: &python-service
+  build: .
+  image: lab5-celery
+  environment:
+    CELERY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
+    CELERY_RESULT_BACKEND: redis://redis:6379/0
+    MAX_ATTEMPTS: "10"
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "15672:15672"   # panel zarządzania RabbitMQ (guest/guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker_random:
+    <<: *python-service
+    command: celery -A app worker -Q random -c 2 -n random@%h --loglevel=INFO
+
+  # Brak container_name i brak portów hosta => można skalować:
+  #   docker compose up -d --scale worker_scraper=3
+  worker_scraper:
+    <<: *python-service
+    command: celery -A app worker -Q scrape -c 1 -n scraper@%h --loglevel=INFO
+
+  # UWAGA: DOKŁADNIE JEDNA instancja i concurrency 1 (-c 1) - to jest mechanizm
+  # synchronizacji zapisu do pliku. Kolejka `write` ma jednego konsumenta, który
+  # wykonuje zadania szeregowo, więc zapisy nigdy się nie przeplatają
+  # (bez locków, bez filelock). NIE skaluj tej usługi (--scale worker_writer=N)
+  # i nie zwiększaj -c. Wolumen poem_data jest zamontowany tylko tutaj
+  # (oraz tylko do odczytu w kliencie).
+  worker_writer:
+    <<: *python-service
+    command: celery -A app worker -Q write -c 1 -n writer@%h --loglevel=INFO
+    volumes:
+      - poem_data:/data
+
+  flower:
+    <<: *python-service
+    command: celery -A app flower --port=5555 --broker-api=http://guest:guest@rabbitmq:15672/api/
+    ports:
+      - "5555:5555"
+
+  client:
+    <<: *python-service
+    profiles: ["client"]
+    command: python scripts/task_5_4.py
+    volumes:
+      - poem_data:/data:ro
+
+volumes:
+  poem_data:
