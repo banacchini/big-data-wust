@@ -20,14 +20,14 @@ def lineage(res):
 def chain_state(last):
     """('ok', None) | ('failed', wyjątek) | ('pending', None)."""
     for r in lineage(last):
-        if r.failed():
+        if r.failed(): # któryś z kroków się nie udał
             return "failed", r.result
     return ("ok", None) if last.successful() else ("pending", None)
 
 
 start = time.perf_counter()
 results = [
-    (random_number.s() | scrape_nth_word.s() | write_word.s()).apply_async()
+    (random_number.s() | scrape_nth_word.s() | write_word.s()).apply_async() # | buduje chain zadań
     for _ in range(N)
 ]
 

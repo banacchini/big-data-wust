@@ -1,7 +1,7 @@
-x-python-service: &python-service
-  build: .
-  image: lab5-celery
-  environment:
+x-python-service: &python-service # szablon dla serwisów z Pythonem
+  build: . 
+  image: lab5-celery # budowany jest 1 obraz z Dockerfile
+  environment: # nazwy usług działają jak adres hosta w dockerowej sieci
     CELERY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
     CELERY_RESULT_BACKEND: redis://redis:6379/0
     MAX_ATTEMPTS: "10"
@@ -12,10 +12,10 @@ x-python-service: &python-service
       condition: service_healthy
 
 services:
-  rabbitmq:
+  rabbitmq: 
     image: rabbitmq:3-management
     ports:
-      - "15672:15672"   # panel zarządzania RabbitMQ (guest/guest)
+      - "15672:15672"   # panel zarządzania RabbitMQ (guest/guest) w przeglądarce, 5672 nie wystawiamy do hosta - kontenery łączą się z nim  wewnątrz sieci dockera
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -31,9 +31,13 @@ services:
       timeout: 3s
       retries: 10
 
-  worker_random:
+  worker_random: 
     <<: *python-service
     command: celery -A app worker -Q random -c 2 -n random@%h --loglevel=INFO
+    # -A app -> wskazuje moduł z obiektem Celery
+    # -Q random -> każe słuchać random
+    # -c 2 -> concurrency 2 (2 procesy na raz)
+    # -n -> nazwa węzła w brokerze i flowerze (celery@hostname), %h -> hostname kontenera
 
   # Brak container_name i brak portów hosta => można skalować:
   #   docker compose up -d --scale worker_scraper=3
@@ -41,12 +45,9 @@ services:
     <<: *python-service
     command: celery -A app worker -Q scrape -c 1 -n scraper@%h --loglevel=INFO
 
-  # UWAGA: DOKŁADNIE JEDNA instancja i concurrency 1 (-c 1) - to jest mechanizm
-  # synchronizacji zapisu do pliku. Kolejka `write` ma jednego konsumenta, który
-  # wykonuje zadania szeregowo, więc zapisy nigdy się nie przeplatają
-  # (bez locków, bez filelock). NIE skaluj tej usługi (--scale worker_writer=N)
-  # i nie zwiększaj -c. Wolumen poem_data jest zamontowany tylko tutaj
-  # (oraz tylko do odczytu w kliencie).
+  # DOKŁADNIE JEDNA instancja i concurrency 1 (-c 1) 
+  # Kolejka `write` ma jednego konsumenta, który wykonuje zadania szeregowo
+  # Wolumen poem_data jest zamontowany tylko tutaj (oraz tylko do odczytu w kliencie).
   worker_writer:
     <<: *python-service
     command: celery -A app worker -Q write -c 1 -n writer@%h --loglevel=INFO
@@ -56,6 +57,11 @@ services:
   flower:
     <<: *python-service
     command: celery -A app flower --port=5555 --broker-api=http://guest:guest@rabbitmq:15672/api/
+    environment:
+      CELERY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      # Tylko na potrzeby laboratorium: pozwala na curl localhost:5555/api/...
+      FLOWER_UNAUTHENTICATED_API: "true"
     ports:
       - "5555:5555"
 

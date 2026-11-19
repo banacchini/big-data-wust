@@ -14,10 +14,10 @@ def random_number() -> int:
 
 @app.task(
     autoretry_for=(requests.RequestException,),
-    retry_backoff=True,
+    retry_backoff=True, # odstępy 1, 2, 4, ... s
     retry_backoff_max=60,
-    retry_jitter=True,
-    retry_kwargs={"max_retries": 5},
+    retry_jitter=True, # dodaje losową wartość do odstępu
+    retry_kwargs={"max_retries": 5}, # maksymalnie 5 prób (łącznie 6)
 )
 def scrape_nth_word(n: int) -> str:
     return scraper.get_nth_word(n)

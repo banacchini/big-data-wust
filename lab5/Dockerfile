@@ -1,6 +1,9 @@
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/srv
+# python nie bufforuje wyjścia (logi print() idą od razu do docker compose logs)
+# python nie tworzy plików .pyc
+# lista katalogów w których python szuka modułów -> kod jest w /srv/app, więc działa from app.tasks import z każdego miejsca
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/srv 
 WORKDIR /srv
 
 COPY requirements.txt .

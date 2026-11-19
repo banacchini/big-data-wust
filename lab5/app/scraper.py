@@ -6,9 +6,9 @@ import requests
 from bs4 import BeautifulSoup
 
 RANDOM_URL = "https://pl.wikipedia.org/wiki/Special:Random"
-USER_AGENT = "BigDataLab5/1.0 (university lab assignment; python-requests)"
-TIMEOUT = 10
-WORD_RE = re.compile(r"\w+")  # w Pythonie 3 \w obejmuje polskie znaki diakrytyczne
+USER_AGENT = "BigDataLab5/1.0 (university lab assignment; python-requests)" # wikipedia odrzuca żądania bez sensownego User-Agent
+TIMEOUT = 10 # bez timeoutu requests.get() może wisieć w nieskończoność, gdy serwer nie odpowiada
+WORD_RE = re.compile(r"\w+")  # w Pythonie 3 \w obejmuje polskie znaki, 1921 to też jedno słowo
 FOOTNOTE_RE = re.compile(r"\[[^\]]{1,40}\]")  # [1], [23], [a], [potrzebne źródło]
 
 
@@ -26,20 +26,20 @@ def fetch_html(url: str = RANDOM_URL) -> str:
         url,
         headers={"User-Agent": USER_AGENT},
         timeout=TIMEOUT,
-        allow_redirects=True,
+        allow_redirects=True, # Special:Random przekierowuje do wylosowanego artykułu, więc trzeba pozwolić na przekierowania
     )
-    response.raise_for_status()
+    response.raise_for_status() # errory HTTP są rzutowane na HTTPError, więc nie trzeba sprawdzać response.status_code
     return response.text
 
 
 def extract_words(html: str) -> list[str]:
     soup = BeautifulSoup(html, "html.parser")
-    content = soup.select_one("div#mw-content-text")
+    content = soup.select_one("div#mw-content-text") # bierzemy tylko treść artykułu 
     if content is None:
         return []
-    text = " ".join(p.get_text(" ") for p in content.find_all("p"))
-    text = FOOTNOTE_RE.sub(" ", text)
-    return WORD_RE.findall(text)
+    text = " ".join(p.get_text(" ") for p in content.find_all("p")) # tylko <p> - pomijamy tabele itp
+    text = FOOTNOTE_RE.sub(" ", text) # usuń przypisy [1], [2], [a] itp
+    return WORD_RE.findall(text) 
 
 
 def get_nth_word(n: int, attempts: int | None = None) -> str:

@@ -16,10 +16,8 @@ app.conf.update(
         "app.tasks.scrape_nth_word": {"queue": "scrape"},
         "app.tasks.write_word": {"queue": "write"},
     },
-    # Sprawiedliwy podział pracy między instancje scrapera: worker nie
-    # pobiera zadań "na zapas", a zadanie jest potwierdzane po wykonaniu.
-    worker_prefetch_multiplier=1,
-    task_acks_late=True,
-    task_default_queue="random",
+    worker_prefetch_multiplier=1, # nie pobierać zadań "na zapas"
+    task_acks_late=True, # potwierdzenie zadania po wykonaniu
+    task_default_queue="random", # domyślna kolejka zadań
     result_expires=3600,
 )
