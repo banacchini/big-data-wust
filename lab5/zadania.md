@@ -31,6 +31,10 @@ Najpopularniejszy broker, RabbitMQ, używa do komunikacji protokołu AMQP (ang. 
 
 Polecaną biblioteką do obsługi komunikacji opartej o wiadomości jest [Celery](https://pypi.org/project/celery/). Jest warstwą abstrakcji nad brokerami, umożliwiając w łatwy sposób definiowanie zadań, uruchamianie workerów i kontrolę nad przepływem wiadomości w systemie. Posiada także możliwość wpięcia różnych od RabbitMQ brokerów - np. Redisa, baz SQL, Memcache czy Cassandry. Każdy z nich posiada swoje wady i zalety, jednak ich dokładne zróżnicowanie jest poza zakresem niniejszego laboratorium.
 
+```bash
+docker compose up -d --build
+```
+
 ## Zadanie 5.1
 
 Przygotuj środowisko do użycia biblioteki Celery z brokerem wiadomości RabbitMQ. Zbuduj odpowiednie obrazy Dockera i zainstaluj potrzebne paczki.
@@ -39,11 +43,16 @@ Stwórz task Celery który będzie zwracał losowy numer z przedziału [0; 200]
 
 Uruchom skrypt który wygeneruje asynchronicznie 100 losowych numerów używając w/w taska 
 
+```bash
+docker compose run --rm client python scripts/task_5_1.py     # 5.1
+```
+
 ## Zadanie 5.2
 
 Stwórz task Celery, który będzie:
 
 a) przyjmował jako parametr numer `n` 
+
 
 b) pobierał losowy artykuł z polskiej Wikipedii - dostęp pod linkiem [https://pl.wikipedia.org/wiki/Special:Random](https://pl.wikipedia.org/wiki/Special:Random). Użyj odpowiednich bibliotek do scrapowania, by uzyskać samą treść artykułu - np. [Requests](https://pypi.org/project/requests/) i [BeautifulSoup](https://pypi.org/project/beautifulsoup4/)
 
@@ -63,6 +72,17 @@ Pamiętaj o bezpiecznej synchronizacji zapisu. **Uwaga:** zwykły `threading.Loc
 
 Zestaw stworzone wyżej taski w jeden potok przetwarzania i uruchom go. Przeskaluj worker obsługujący task scrapujący artykuły by używał 3 instancji
 
+```bash
+docker compose up -d --scale worker_scraper=3
+docker compose run --rm client
+docker compose run --rm client cat /data/poem.txt                                 
+```
+
 ## Zadanie 5.5
 
 Użyj narzędzia Flower, by monitorować pracę systemu, ilość workerów i stan kolejek
+
+```bash
+docker compose down -v
+docker compose run --rm client python -c "from app.tasks import scrape_nth_word as s; r = s.delay(100000); print('task id:', r.id)"
+```

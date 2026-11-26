@@ -1,0 +1,1 @@
+kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "nginx-example.fullname" . }} 8080:{{ .Values.service.port }}

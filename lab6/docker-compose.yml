@@ -1,0 +1,50 @@
+services:
+  spark-master:
+    image: "bitnamilegacy/spark:3.5.5" # zmiana
+    container_name: "spark-master"
+    environment:
+      - SPARK_MODE=master
+    ports:
+      - "7077:7077"  # Spark master port
+      - "8080:8080"  # Spark web UI
+
+  spark-worker:
+    image: "bitnamilegacy/spark:3.5.5" # zmiana
+    deploy:
+      replicas: 3
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - SPARK_WORKER_MEMORY=2G 
+      - SPARK_WORKER_CORES=1
+    volumes:
+      - ./data:/data
+
+  spark-app:
+    image: "bitnamilegacy/spark:3.5.5" # zmiana
+    container_name: "spark-app"
+    depends_on:
+      - spark-master
+      - spark-worker
+    ports:
+    - "4040:4040"  # Spark application web UI
+    environment:
+      - SPARK_MASTER_URL=spark://spark-master:7077
+      - PYTHONPATH=/opt/bitnami/spark/python/lib/py4j-0.10.9.7-src.zip:/opt/bitnami/spark/python/
+      - HOLD_SECONDS=${HOLD_SECONDS:-0} # domyślne wywołania nie są ruszane
+      - PYSPARK_SUBMIT_ARGS=--conf spark.eventLog.enabled=true --conf spark.eventLog.dir=file:///data/spark-events pyspark-shell
+    volumes:
+      - ./main.py:/app/main.py
+      - ./data:/data
+    command: ["python3", "/app/main.py"]
+
+  spark-history:
+    image: "bitnamilegacy/spark:3.5.5"
+    container_name: spark-history
+    command: ["/opt/bitnami/spark/bin/spark-class", "org.apache.spark.deploy.history.HistoryServer"]
+    environment:
+      - SPARK_HISTORY_OPTS=-Dspark.history.fs.logDirectory=file:///data/spark-events
+    ports:
+      - "18080:18080"
+    volumes:
+      - ./data:/data

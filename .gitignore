@@ -8,3 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+# lab4: generated datasets (reproducible with run_all.sh) and pytest cache
+lab4/results/datasets/
+.pytest_cache/

@@ -3,4 +3,4 @@ redis
 requests
 beautifulsoup4
 flower
-pytest
+

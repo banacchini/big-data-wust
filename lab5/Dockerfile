@@ -16,6 +16,5 @@ RUN useradd --create-home --uid 1000 celery \
 
 COPY app ./app
 COPY scripts ./scripts
-COPY tests ./tests
 
 USER celery

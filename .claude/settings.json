@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/bin/python -m ensurepip --upgrade)",
+      "Bash(.venv/bin/python -m pip install -e \".[test]\")",
+      "Bash(.venv/bin/python -m pytest -s tests/)",
+      "Bash(.venv/bin/python -m pytest -s tests/ -k seq)",
+      "Bash(.venv/bin/python -c ' *)",
+      "Bash(.venv/bin/python -)",
+      "Bash(node scripts/validate_palette.js \"#2a78d6,#eb6834,#1baf7a,#eda100\" --mode light)",
+      "Bash(docker --version)",
+      "Bash(docker info *)",
+      "Bash(chmod +x run_all.sh)",
+      "Bash(bash -n run_all.sh)",
+      "Bash(./run_all.sh)",
+      "Bash(.venv/bin/python scripts/compare_runs.py)",
+      "Bash(zip -rq dist/lab4_src.zip lab4 -x 'lab4/.venv/*' '*/__pycache__/*' 'lab4/.pytest_cache/*' 'lab4/*.egg-info/*' 'lab4/data/*' 'lab4/results/*')",
+      "Bash(unzip -tq dist/lab4_src.zip)",
+      "Bash(unzip -Z1 dist/lab4_src.zip)",
+      "Bash(zip -rq dist/lab4_src.zip lab4 -x 'lab4/.venv/*' '*/__pycache__/*' 'lab4/.pytest_cache/*' 'lab4/*.egg-info/*' 'lab4/results/*')"
+    ]
+  }
+}
